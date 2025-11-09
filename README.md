@@ -1,0 +1,1 @@
+Tried to make a simple math app for my son so he could learn multiplication. Started with chat gpt and android studio, but didn't get that to work. Then gemini made html that ran locally on his phone, now trying to publish html on github
