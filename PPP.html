@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pappa Promp Puggehjelp</title>
+    <!-- Last inn Tailwind CSS for responsiv og moderne design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Bruk Inter-fonten for et rent utseende */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Lys bakgrunn */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        #app-container {
+            width: 100%;
+            max-width: 420px; /* Typisk mobilbredde */
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        .btn-option {
+            transition: all 0.2s;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+            font-size: 2rem; /* Stor tekst for enkle trykk på mobil */
+            font-weight: bold;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .btn-option:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        /* Custom styles for feedback text */
+        .feedback-bra {
+            color: #10b981; /* Grønn for riktig */
+        }
+        .feedback-baesh {
+            color: #ef4444; /* Rød for feil */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <h1 class="text-3xl font-extrabold text-gray-800 mb-6">Pappa Promp Puggehjelp</h1>
+        
+
+        <div id="score-display" class="text-xl font-medium text-gray-600 mb-8 p-3 bg-indigo-50 rounded-lg">
+            Rette: 0 | Totalt: 0
+        </div>
+
+        <div id="question-area" class="text-6xl font-black text-indigo-600 mb-12 min-h-[72px]">
+            Laster...
+        </div>
+
+        <div id="options-container" class="grid grid-cols-3 gap-4 mb-8">
+            <!-- Svaralternativer kommer her -->
+        </div>
+
+        <div id="message-box" class="min-h-12 text-2xl font-bold mb-4">
+            <!-- Tilbakemeldinger vises her -->
+        </div>
+
+    </div>
+
+    <script>
+        // --- LOKAL TALEFUNKSJON (erstatter ekstern API for å fungere på telefon) ---
+
+        /**
+         * Bruker nettleserens innebygde Text-to-Speech (TTS) funksjon
+         * som er nødvendig når filen kjøres lokalt på telefonen.
+         * @param {string} text - Teksten som skal leses opp.
+         */
+        function playLocalSpeech(text) {
+            // Sjekker om nettleseren støtter talefunksjon
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                // Setter språket til norsk, selv om dette kanskje blir overstyrt av telefonens innstillinger.
+                utterance.lang = 'no-NO'; 
+                // Setter en moderat hastighet og tone
+                utterance.rate = 1.0; 
+                utterance.pitch = 1.0; 
+                
+                // Stopper eventuell pågående tale før den nye starter
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+
+        // --- GAME LOGIC ---
+
+        // State variables
+        let currentCorrectAnswer = 0;
+        let isAnswered = false;
+        let score = 0;
+        let totalQuestions = 0;
+
+        // DOM elements
+        const questionArea = document.getElementById('question-area');
+        const optionsContainer = document.getElementById('options-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const messageBox = document.getElementById('message-box');
+
+
+        // Function to generate the multiplication question and options
+        function generateQuestion() {
+            // Spillet starter direkte
+            isAnswered = false;
+            optionsContainer.innerHTML = '';
+            messageBox.textContent = '';
+
+            // Definerer tilgjengelige operasjoner
+            const operations = ['+', '-', 'x', '/'];
+            const operation = operations[Math.floor(Math.random() * operations.length)];
+            
+            let num1, num2, questionText, minVal, maxVal;
+
+            switch (operation) {
+                case 'x':
+                    // Gangetabellen (1x1 til 10x10)
+                    num1 = Math.floor(Math.random() * 10) + 1;
+                    num2 = Math.floor(Math.random() * 10) + 1;
+                    currentCorrectAnswer = num1 * num2;
+                    questionText = `${num1} x ${num2} = ?`;
+                    break;
+                case '/':
+                    // Divisjon: Tallsvar under 100, heltallssvar
+                    let answer;
+                    do {
+                        num2 = Math.floor(Math.random() * 10) + 1; // Deler fra 1 til 10
+                        answer = Math.floor(Math.random() * 10) + 1; // Svaret er fra 1 til 10
+                        num1 = num2 * answer; // Tallet som skal deles
+                    } while (num1 > 100); // Sikrer at tallet som deles er under 100
+
+                    currentCorrectAnswer = answer;
+                    questionText = `${num1} / ${num2} = ?`;
+                    break;
+                case '+':
+                    // Addisjon: Tall opptil 50 + 50
+                    num1 = Math.floor(Math.random() * 50) + 1;
+                    num2 = Math.floor(Math.random() * 50) + 1;
+                    currentCorrectAnswer = num1 + num2;
+                    questionText = `${num1} + ${num2} = ?`;
+                    break;
+                case '-':
+                    // Subtraksjon: Sikrer at svaret ikke er negativt
+                    num1 = Math.floor(Math.random() * 50) + 1;
+                    num2 = Math.floor(Math.random() * num1) + 1; // num2 er alltid mindre enn eller lik num1
+                    currentCorrectAnswer = num1 - num2;
+                    questionText = `${num1} - ${num2} = ?`;
+                    break;
+            }
+
+            questionArea.textContent = questionText;
+
+            const options = new Set();
+            options.add(currentCorrectAnswer);
+
+            // Generate two incorrect alternatives within +/- 5
+            while (options.size < 3) {
+                // Generate a random number between -5 and 5, excluding 0
+                const offset = Math.floor(Math.random() * 11) - 5;
+                if (offset === 0) continue;
+
+                let distractor = currentCorrectAnswer + offset;
+
+                // Sikrer at distraktorer ikke er negative
+                if (distractor < 0) {
+                     distractor = currentCorrectAnswer + Math.abs(offset) + 1;
+                }
+                
+                // Sikrer at distraktoren er unik og ikke det korrekte svaret
+                if (!options.has(distractor) && distractor !== currentCorrectAnswer) {
+                    options.add(distractor);
+                }
+            }
+
+            // Convert set to array and shuffle
+            const shuffledOptions = Array.from(options).sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach(answer => {
+                const button = document.createElement('button');
+                button.textContent = answer;
+                button.classList.add('btn-option', 'bg-white', 'text-gray-800', 'p-4', 'rounded-xl', 'shadow-md', 'border-2', 'border-indigo-200', 'hover:bg-indigo-100');
+                button.onclick = () => checkAnswer(answer, button);
+                optionsContainer.appendChild(button);
+            });
+            updateScoreDisplay();
+        }
+
+        // Function to check the selected answer
+        function checkAnswer(selectedAnswer, clickedButton) {
+            if (isAnswered) return;
+            isAnswered = true;
+            totalQuestions++;
+
+            const optionButtons = optionsContainer.querySelectorAll('.btn-option');
+            optionButtons.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('disabled'); // Visuelt deaktivert
+            });
+
+            if (selectedAnswer === currentCorrectAnswer) {
+                score++;
+                messageBox.innerHTML = '<span class="feedback-bra">Bra!</span>'; 
+                // SPILL LYD (lokal funksjon)
+                playLocalSpeech('Bra!');
+                clickedButton.classList.remove('bg-white', 'border-indigo-200');
+                clickedButton.classList.add('bg-green-500', 'text-white', 'border-green-700');
+                
+            } else {
+                messageBox.innerHTML = '<span class="feedback-baesh">Din bæsj!</span>';
+                // SPILL LYD (lokal funksjon)
+                playLocalSpeech('Din bæsj!');
+                clickedButton.classList.remove('bg-white', 'border-indigo-200');
+                clickedButton.classList.add('bg-red-500', 'text-white', 'border-red-700');
+
+                // Fremhev det riktige svaret
+                optionButtons.forEach(btn => {
+                    if (parseInt(btn.textContent) === currentCorrectAnswer) {
+                        btn.classList.remove('bg-white', 'border-indigo-200', 'text-gray-800');
+                        btn.classList.add('bg-green-100', 'border-green-500', 'text-green-800');
+                    }
+                });
+            }
+
+            updateScoreDisplay();
+
+            // Sett timeout for automatisk å generere neste spørsmål (1.5 sekunder).
+            setTimeout(() => {
+                // Tøm tilbakemeldingen og start neste spørsmål
+                messageBox.textContent = '';
+                generateQuestion();
+            }, 1500); // Vent 1.5 sekunder
+        }
+
+        // Function to update the score display
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Rette: ${score} | Totalt: ${totalQuestions}`;
+        }
+
+        // Initial call to set up the game after the window loads
+        window.onload = function() {
+            // Må laste inn stemmer før man kan bruke talefunksjonen.
+            if ('speechSynthesis' in window) {
+                // Sørger for at stemmene lastes inn FØR vi kaller playLocalSpeech
+                window.speechSynthesis.getVoices(); 
+            }
+            generateQuestion();
+        };
+
+    </script>
+</body>
+</html>
